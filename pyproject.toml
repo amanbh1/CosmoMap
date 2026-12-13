@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cosmomap"
-version = "0.1.0"
-description = "CosmoMap: a FiLM-conditioned 3D U-Net that predicts gas temperature and electron density from dark matter fields, trained on CAMELS IllustrisTNG."
+version = "1.0.0"
+description = "Gas temperature and electron density from dark matter with a FiLM-conditioned 3D U-Net (Bhutani & Lieu, arXiv:2611.31282)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
@@ -14,19 +14,23 @@ keywords = ["cosmology", "deep-learning", "CAMELS", "baryons", "X-ray", "uncerta
 
 dependencies = [
     "numpy>=1.24",
-    "scipy>=1.10",
     "tensorflow>=2.16",
     "pyyaml>=6.0",
-    "scikit-learn>=1.3",
-    "astropy>=5.3",
-    "matplotlib>=3.7",
-    "tqdm>=4.65",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "ruff>=0.4", "mypy>=1.8"]
-# extra dependencies of paper_experiments/ (reading CAMELS particle snapshots over HTTP)
-paper = ["h5py>=3.9", "hdf5plugin>=4.2", "fsspec>=2023.6", "aiohttp>=3.9"]
+dev = ["pytest>=7.4", "ruff>=0.4"]
+# for paper_experiments/
+paper = [
+    "scipy>=1.10",
+    "scikit-learn>=1.3",
+    "matplotlib>=3.7",
+    "astropy>=5.3",
+    "h5py>=3.9",
+    "hdf5plugin>=4.2",
+    "fsspec>=2023.6",
+    "aiohttp>=3.9",
+]
 
 [project.scripts]
 cosmomap-train = "cosmomap.train:main"
@@ -42,14 +46,9 @@ extend-exclude = ["paper_experiments"]  # research scripts for the paper, kept a
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "NPY"]
-ignore = ["E501"]  # line length handled by formatter; long equation comments are fine
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning"]
-
-[tool.mypy]
-python_version = "3.10"
-ignore_missing_imports = true
-warn_unused_ignores = true

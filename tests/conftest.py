@@ -1,5 +1,4 @@
-"""Shared pytest fixtures. Tests run on CPU with tiny tensors so the whole suite
-finishes quickly."""
+"""Tests run on CPU with small boxes and a small network."""
 
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ from cosmomap.data import fit_normalization
 
 @pytest.fixture
 def tiny_config() -> Config:
-    """A minimal config: 16^3 boxes, 8^3 patches, a 2-level net."""
+    """16^3 boxes, 8^3 patches and a two-level network."""
     c = Config()
     c.data.resolution = 16
     c.data.patch_size = 8
@@ -31,12 +30,6 @@ def tiny_config() -> Config:
 
 
 @pytest.fixture
-def fit_stats():
-    """Fit normalisation constants on all samples of a (small, synthetic) dataset."""
-
-    def _fit(data, config: Config):
-        return fit_normalization(
-            data.fields, np.arange(data.n_samples), config.data.log_floors, config.data.log_epsilon
-        )
-
-    return _fit
+def fit_all():
+    """Normalisation fitted on every sample of a dataset."""
+    return lambda data, config: fit_normalization(data, np.arange(data.n_samples), config.data.log_floors)

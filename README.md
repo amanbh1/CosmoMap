@@ -13,13 +13,6 @@ conditioned, through FiLM layers, on the two cosmological and four feedback para
 the redshift, so one network covers the whole parameter space. A full 128³ box
 (25 h⁻¹ Mpc) is predicted in about 2 s on a single consumer GPU.
 
-```
- log ρ_DM   ┐
-            ├─► [ 3D FiLM U-Net, 11.1 M parameters ] ─► log T, log n_e  (and per-voxel variance for CosmoMap-σ)
- log |v_DM| ┘                 ▲
-   Ω_m, σ_8, A_SN1, A_AGN1, A_SN2, A_AGN2, z
-```
-
 ![Slices through a test box: inputs, simulation, CosmoMap, gradient-boosted trees and residuals](docs/figures/slices_z0.png)
 
 *A 1.56 h⁻¹ Mpc slab through the test box with the median temperature R², at z = 0. Rows:
@@ -51,22 +44,23 @@ box-integrated luminosities are biased low).
 | Path | Contents |
 |---|---|
 | `paper_experiments/` | The scripts that produced every result, table and figure of the paper: preprocessing, training, tiled inference, metrics, baselines and all analyses. Start with its [README](paper_experiments/README.md). |
-| `cosmomap/` | An installable package with the model components those scripts use (the FiLM layer, the residual blocks and the U-Net), the same normalisation and losses, a small training and evaluation pipeline, and X-ray utilities. |
-| `configs/` | `default.yaml` (CosmoMap), `sigma.yaml` (CosmoMap-σ) and `synthetic.yaml` (a tiny demo). |
-| `tests/` | Unit and end-to-end tests of the package and of the building blocks of the paper scripts. |
-| `docs/METHOD.md` | A short guide from each part of the method to the code that implements it. |
+| `cosmomap/` | An installable package: the FiLM layer and residual blocks that the scripts import, the network, the losses, and a small pipeline that trains a model and scores it on full test boxes. |
+| `configs/` | `default.yaml` (CosmoMap), `sigma.yaml` (CosmoMap-σ) and `synthetic.yaml` (a small demo). |
+| `tests/` | Tests of the package and of the building blocks of the paper scripts. |
+| `docs/METHOD.md` | Where each part of the method is implemented. |
 
-The numbers in the paper come from `paper_experiments/`. The package pipeline in
-`cosmomap/` uses the same network, normalisation, loss and optimiser settings, but it is a
-compact reference implementation: it loads data into memory and has not been used to
-reproduce the paper's numbers.
+The numbers in the paper come from `paper_experiments/`. The package follows the same
+method: the network, losses, optimiser, normalisation scheme, tiled inference and
+per-box metrics are those of the paper, and with all 1000 simulations loaded its
+train/validation/test split is the paper's. It holds the boxes in memory, however, and
+was not used to produce the paper's numbers.
 
 ## Installation
 
 ```bash
 git clone https://github.com/amanbh1/CosmoMap.git
 cd CosmoMap
-pip install -e ".[dev]"          # add ,paper for the extra dependencies of paper_experiments/
+pip install -e ".[dev,paper]"    # paper: what paper_experiments/ and its tests need
 ```
 
 Python 3.10 or later and TensorFlow 2.16 or later (Keras 3). The paper's runs used
@@ -74,21 +68,18 @@ Python 3.12 and TensorFlow 2.21 on one NVIDIA RTX 4070 (12 GB).
 
 ## Quickstart without data
 
-The package can generate small synthetic boxes, so the whole pipeline runs in a minute
+The package can generate small synthetic boxes, so the pipeline runs in under a minute
 on a CPU. The synthetic fields only exercise the code; they are not a physical model.
 
 ```bash
-# train a tiny model
 cosmomap-train --config configs/synthetic.yaml --synthetic
-
-# accuracy overall and by density regime, and interval coverage
-cosmomap-evaluate --config outputs/synthetic/config.yaml \
-                  --model outputs/synthetic/final_model.keras --synthetic
-
-# a simple mock X-ray surface-brightness map (FITS)
-python scripts/make_lightcone.py --config outputs/synthetic/config.yaml \
-                                 --model outputs/synthetic/final_model.keras --synthetic
+cosmomap-evaluate --config outputs/synthetic/config.yaml --synthetic
 ```
+
+Evaluation predicts each test box whole and reports, per redshift and averaged over
+boxes, the R², RMSE and bias of log T and log n_e, R² by dark matter density regime,
+the median ratio of predicted to true box luminosity and, for a model trained with the
+likelihood loss, the coverage of its 68 and 95 per cent intervals.
 
 Run the tests with
 
@@ -124,9 +115,11 @@ cosmomap-train --config configs/default.yaml      # CosmoMap (MSE loss)
 cosmomap-train --config configs/sigma.yaml        # CosmoMap-σ (likelihood loss, uncertainties)
 ```
 
-Set `data.data_root` to the folder with the CAMELS grids. The loader reads the simulations
-into memory, so `data.max_sims` (100 in the shipped configs) controls how many are used;
-for the full set use the memory-mapped scripts in `paper_experiments/`.
+Set `data.data_root` to the folder with the CAMELS grids, then score the checkpoint with
+the lowest validation loss with `cosmomap-evaluate --config outputs/cosmomap/config.yaml`.
+The loader reads the simulations into memory, so `data.max_sims` (100 in the shipped
+configs) controls how many are used; for the full set use the memory-mapped scripts in
+`paper_experiments/`.
 
 ## Citation
 

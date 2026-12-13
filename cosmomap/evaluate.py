@@ -1,12 +1,12 @@
-"""Evaluation: overall accuracy, accuracy stratified by local dark-matter density,
-and uncertainty calibration. All metrics are in log10 of the physical fields
-(RMSE and bias in dex), obtained with the training-set normalisation constants
-saved by the training run.
+"""Score a trained model on the test simulations, box by box, as in the paper.
 
-Usage::
+Each test box is predicted whole by periodic tiling. Per box we compute R^2, RMSE and bias
+of log10 T and log10 n_e, R^2 in six regimes of dark matter density (percentiles of the
+box's own density), the ratio of predicted to true box-integrated X-ray emissivity, and,
+for a model trained with a likelihood term, the coverage of its 68 and 95 per cent
+intervals. The summary averages over boxes (median and scatter for the luminosity ratio).
 
-    cosmomap-evaluate --config outputs/synthetic/config.yaml \
-                      --model outputs/synthetic/final_model.keras --synthetic
+    cosmomap-evaluate --config outputs/synthetic/config.yaml --synthetic
 """
 
 from __future__ import annotations
@@ -16,144 +16,101 @@ import json
 from pathlib import Path
 
 import numpy as np
-import tensorflow as tf
 from tensorflow import keras
 
-import cosmomap.models  # noqa: F401  -- import registers FiLM3D so saved models load
+import cosmomap.models  # noqa: F401  (registers the custom layers for loading)
 from cosmomap.config import Config
 from cosmomap.data import (
+    CamelsData,
+    Normalization,
+    cond_vector,
+    load_camels,
     load_normalization,
-    make_dataset,
     make_synthetic_camels,
+    normalize_field,
     split_simulations,
+    to_log10,
 )
-from cosmomap.data.camels import load_camels
-from cosmomap.data.normalization import Normalization
-from cosmomap.metrics import pearson_r, r2_score, rmse
+from cosmomap.metrics import coverage, r2_score, rmse
+from cosmomap.predict import predict_with_uncertainty
 from cosmomap.train import NORMALIZATION_FILE
-from cosmomap.uncertainty import calibration_coverage, mc_dropout_predict
+from cosmomap.xray import compute_emissivity
 
-#: Density regimes by percentile of local dark-matter density, pooled over the
-#: evaluated patches.
-PERCENTILE_EDGES = [0, 10, 30, 50, 80, 95, 100]
-REGIME_LABELS = ["deep_void", "void", "sheet", "filament", "outskirt", "halo_core"]
+REGIMES = [("deep_voids", 0, 10), ("voids", 10, 30), ("sheets", 30, 50), ("filaments", 50, 80),
+           ("outskirts", 80, 95), ("cores", 95, 100)]
 
 
-def _collect(model, dataset, n_out):
-    """Run the model over a finite dataset, returning stacked arrays."""
-    y_true, y_mean, dm = [], [], []
-    for inputs, targets in dataset:
-        pred = tf.cast(model(inputs, training=False), tf.float32).numpy()
-        y_mean.append(pred[..., :n_out])
-        y_true.append(targets.numpy())
-        dm.append(inputs["image"].numpy()[..., 0])  # standardised DM density channel
-    return (
-        np.concatenate(y_true, axis=0),
-        np.concatenate(y_mean, axis=0),
-        np.concatenate(dm, axis=0),
-    )
+def score_box(config: Config, data: CamelsData, i: int, out: dict, norm: Normalization, uncertain: bool) -> dict:
+    fstats = norm["fields"]
+    truth = {f: np.log10(np.maximum(data.fields[f][i], fstats[f]["floor"])) for f in config.data.fields_out}
+    rho = data.fields["Mcdm"][i]
+    pct = np.argsort(np.argsort(rho, axis=None)).reshape(rho.shape) / rho.size * 100
+    rec: dict = {"sim": int(data.sim_ids[i]), "z": float(data.z[i])}
+    pred = {}
+    for c, f in enumerate(config.data.fields_out):
+        t, p = truth[f], to_log10(out["mean"][..., c], fstats[f])
+        pred[f] = p
+        e = p - t
+        r = {"r2": r2_score(t, p), "rmse": rmse(t, p), "bias": float(e.mean())}
+        for name, lo, hi in REGIMES:
+            m = (pct >= lo) & (pct < hi) if hi < 100 else pct >= lo
+            r[f"{name}_r2"] = r2_score(t[m], p[m])
+        if uncertain:
+            sigma = np.sqrt(out["aleatoric"][..., c] + out["epistemic"][..., c]) * fstats[f]["std"]
+            r["cov68"], r["cov95"] = coverage(e, sigma, 1.0), coverage(e, sigma, 1.96)
+        rec[f] = r
+    if {"T", "ne"} <= set(truth):
+        lum_true = compute_emissivity(10.0 ** truth["ne"], 10.0 ** truth["T"]).sum()
+        lum_pred = compute_emissivity(10.0 ** pred["ne"], 10.0 ** pred["T"]).sum()
+        rec["log_lum_ratio"] = float(np.log10(lum_pred / lum_true))
+    return rec
 
 
-def stratified_by_density(
-    y_true: np.ndarray, y_pred: np.ndarray, dm_density: np.ndarray, field_names: list[str]
-) -> dict:
-    """R^2 and bias per field within each density regime."""
-    thresholds = np.percentile(dm_density.ravel(), PERCENTILE_EDGES)
-    results: dict[str, dict] = {}
-    for i, label in enumerate(REGIME_LABELS):
-        lo, hi = thresholds[i], thresholds[i + 1]
-        mask = (dm_density >= lo) & (dm_density <= hi if i == len(REGIME_LABELS) - 1 else dm_density < hi)
-        if not np.any(mask):
-            continue
-        regime: dict[str, dict] = {}
-        for c, name in enumerate(field_names):
-            yt = y_true[..., c][mask]
-            yp = y_pred[..., c][mask]
-            regime[name] = {
-                "r2": r2_score(yt, yp),
-                "bias": float(np.mean(yp - yt)),
-                "n_voxels": int(mask.sum()),
-            }
-        results[label] = regime
-    return results
+def summarise(records: list[dict], fields: list[str]) -> dict:
+    summary = {}
+    for z in sorted({r["z"] for r in records}):
+        rs = [r for r in records if r["z"] == z]
+        s = {f: {k: float(np.mean([r[f][k] for r in rs])) for k in rs[0][f]} for f in fields}
+        if "log_lum_ratio" in rs[0]:
+            lum = [r["log_lum_ratio"] for r in rs]
+            s["log_lum_ratio"] = {"median": float(np.median(lum)), "box_scatter": float(np.std(lum))}
+        summary[f"{z:.1f}"] = s
+    return summary
 
 
-def evaluate(
-    config: Config, model: keras.Model, data, indices, stats: Normalization, mc_passes: int = 0
-) -> dict:
-    """Compute overall, density-stratified and (optionally) calibration metrics.
-
-    ``stats`` are the normalisation constants the model was trained with.
-    """
-    n_out = config.n_out
-    field_names = config.data.fields_out
-    dataset = make_dataset(data, indices, config, training=False, stats=stats)
-    y_true, y_mean, dm = _collect(model, dataset, n_out)
-    # standardised -> log10 physical units, with constants fixed at training time
-    scale = np.array([stats[f]["std"] for f in field_names], np.float32)
-    shift = np.array([stats[f]["mean"] for f in field_names], np.float32)
-    y_true, y_mean = y_true * scale + shift, y_mean * scale + shift
-
-    overall = {
-        name: {
-            "r2": r2_score(y_true[..., c], y_mean[..., c]),
-            "rmse": rmse(y_true[..., c], y_mean[..., c]),
-            "pearson_r": pearson_r(y_true[..., c], y_mean[..., c]),
-        }
-        for c, name in enumerate(field_names)
-    }
-
-    report: dict = {
-        "overall": overall,
-        "by_density_regime": stratified_by_density(y_true, y_mean, dm, field_names),
-    }
-
-    if mc_passes > 0 and config.model.heteroscedastic and config.loss.w_nll > 0:
-        # Calibration on a single representative batch (standardised units; coverage
-        # is unchanged by the linear map to log10 physical units).
-        inputs, targets = next(iter(dataset))
-        uq = mc_dropout_predict(
-            model, inputs, n_passes=mc_passes, n_out=n_out, heteroscedastic=True
+def evaluate(config: Config, model: keras.Model, data: CamelsData, indices, norm: Normalization, mc_passes: int = 8) -> dict:
+    uncertain = config.model.heteroscedastic and config.loss.w_nll > 0
+    records = []
+    for i in indices:
+        box = np.stack([normalize_field(data.fields[f][i], norm["fields"][f]) for f in config.data.fields_in], -1)
+        cond = cond_vector(data.params[i], float(data.z[i]), norm, config.data.include_redshift_in_cond)
+        out = predict_with_uncertainty(
+            model, box, cond, config.n_out, config.data.patch_size, mc_passes if uncertain else 0
         )
-        report["calibration_95pct_coverage"] = {
-            name: calibration_coverage(
-                targets.numpy()[..., c], uq["mean"][..., c], uq["total"][..., c]
-            )
-            for c, name in enumerate(field_names)
-        }
-    return report
+        records.append(score_box(config, data, int(i), out, norm, uncertain))
+    return {"summary": summarise(records, config.data.fields_out), "boxes": records}
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Evaluate a trained CosmoMap model.")
-    parser.add_argument("--config", required=True, help="path to the run's config.yaml")
-    parser.add_argument("--model", required=True, help="path to a saved .keras model")
-    parser.add_argument("--synthetic", action="store_true", help="evaluate on generated data")
-    parser.add_argument("--n-sims", type=int, default=16)
-    parser.add_argument("--mc-passes", type=int, default=20, help="MC-dropout passes (0 to skip)")
-    parser.add_argument(
-        "--stats", default=None, help="normalisation constants (default: next to the config)"
-    )
-    args = parser.parse_args(argv)
+    ap = argparse.ArgumentParser(description="Evaluate a trained CosmoMap model on the test simulations.")
+    ap.add_argument("--config", required=True, help="config.yaml of the training run")
+    ap.add_argument("--model", default=None, help="saved model (default: best_model.keras of the run)")
+    ap.add_argument("--synthetic", action="store_true", help="evaluate on synthetic data")
+    ap.add_argument("--n-sims", type=int, default=16, help="number of synthetic simulations")
+    ap.add_argument("--mc-passes", type=int, default=8, help="Monte Carlo dropout passes for likelihood-trained models")
+    args = ap.parse_args(argv)
 
     config = Config.from_yaml(args.config)
-    stats = load_normalization(args.stats or Path(args.config).parent / NORMALIZATION_FILE)
-    model = keras.models.load_model(args.model, compile=False)
-    data = (
-        make_synthetic_camels(config, n_sims=args.n_sims, seed=config.train.seed)
-        if args.synthetic
-        else load_camels(config)
-    )
-    _, _, test_idx = split_simulations(
-        data.sim_ids, config.data.train_val_test_split, config.train.seed
-    )
+    run_dir = Path(args.config).parent
+    norm = load_normalization(run_dir / NORMALIZATION_FILE)
+    model = keras.models.load_model(args.model or run_dir / "best_model.keras", compile=False)
+    data = make_synthetic_camels(config, args.n_sims, config.train.seed) if args.synthetic else load_camels(config)
+    _, _, test_idx = split_simulations(data.sim_ids, config.data.train_val_test_split, config.data.split_seed)
 
-    report = evaluate(config, model, data, test_idx, stats, mc_passes=args.mc_passes)
-    out_path = Path(config.train.output_dir) / "evaluation.json"
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(report, indent=2))
-    print(json.dumps(report, indent=2))
-    print(f"\nWrote {out_path.resolve()}")
+    report = evaluate(config, model, data, test_idx, norm, args.mc_passes)
+    (run_dir / "evaluation.json").write_text(json.dumps(report, indent=1))
+    print(json.dumps(report["summary"], indent=1))
+    print(f"wrote {run_dir / 'evaluation.json'}")
 
 
 if __name__ == "__main__":

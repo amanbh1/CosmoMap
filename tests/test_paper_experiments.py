@@ -29,6 +29,7 @@ import train as pe_train
 import validation_extra
 
 from cosmomap.config import Config
+from cosmomap.data import split_simulations
 from cosmomap.models import build_model
 
 #: Table 1 of the paper.
@@ -67,6 +68,15 @@ def test_split_is_fixed_and_disjoint():
     assert [len(a[k]) for k in ("train", "val", "test")] == [800, 100, 100]
     assert all(np.array_equal(a[k], b[k]) for k in a)  # same split on every call
     assert np.array_equal(np.sort(np.concatenate(list(a.values()))), np.arange(1000))
+
+
+def test_package_split_is_the_paper_split():
+    """With all 1000 simulations loaded, the package's default split is the paper's."""
+    sims = np.repeat(np.arange(1000), 5)  # five redshifts per simulation
+    parts = split_simulations(sims, Config().data.train_val_test_split, Config().data.split_seed)
+    paper = common.split()
+    for part, name in zip(parts, ("train", "val", "test"), strict=True):
+        assert np.array_equal(np.unique(sims[part]), paper[name])
 
 
 def test_conditioning_vector():

@@ -1,64 +1,50 @@
 import numpy as np
 import pytest
 import tensorflow as tf
+from tensorflow import keras
 
+import cosmomap.models  # noqa: F401  (registers FiLM3D for loading)
+from cosmomap.config import Config
 from cosmomap.data import make_dataset, make_synthetic_camels
 from cosmomap.models import build_model
 
 
-def _first_batch(config, fit_stats):
+def _first_batch(config, fit_all):
     data = make_synthetic_camels(config, n_sims=2, seed=0)
-    ds = make_dataset(data, np.arange(data.n_samples), config, training=False, stats=fit_stats(data, config))
-    return next(iter(ds))[0]
+    return next(iter(make_dataset(data, np.arange(data.n_samples), config, fit_all(data, config), training=False)))[0]
 
 
-def test_forward_pass_shape(tiny_config, fit_stats):
-    inputs = _first_batch(tiny_config, fit_stats)
-    model = build_model(tiny_config)
-    out = model(inputs, training=False)
+def test_forward_pass_shape(tiny_config, fit_all):
+    out = build_model(tiny_config)(_first_batch(tiny_config, fit_all), training=False)
     p = tiny_config.data.patch_size
     assert tuple(out.shape[1:]) == (p, p, p, tiny_config.out_channels)
 
 
-def test_model_is_conditioned_on_parameters(tiny_config, fit_stats):
-    """Changing the conditioning vector must change the prediction (FiLM works)."""
-    inputs = _first_batch(tiny_config, fit_stats)
+def test_prediction_depends_on_the_conditioning(tiny_config, fit_all):
+    inputs = _first_batch(tiny_config, fit_all)
     model = build_model(tiny_config)
-    out_a = model(inputs, training=False).numpy()
-    perturbed = dict(inputs)
-    perturbed["cosmo"] = inputs["cosmo"] + 5.0
-    out_b = model(perturbed, training=False).numpy()
-    assert not np.allclose(out_a, out_b)
+    shifted = dict(inputs, cosmo=inputs["cosmo"] + 5.0)
+    assert not np.allclose(model(inputs, training=False), model(shifted, training=False))
+
+
+def test_paper_network_size():
+    assert build_model(Config()).count_params() == 11_056_772
 
 
 def test_patch_divisibility_guard(tiny_config):
-    tiny_config.data.patch_size = 9  # not divisible by 2**depth
+    tiny_config.data.patch_size = 9
     with pytest.raises(ValueError):
         build_model(tiny_config)
 
 
-@pytest.mark.skipif(
-    not tf.config.list_physical_devices("GPU"),
-    reason="mixed-precision (float16) 3D ops require a GPU",
-)
-def test_mixed_precision_save_reload(tiny_config, fit_stats, tmp_path):
-    """Regression guard for the FiLM mixed-precision dtype bug: a model saved under
-    mixed_float16 must reload (under the default float32 policy) and run its FiLM
-    layers without a float16/float32 mismatch."""
-    from tensorflow import keras
-
-    import cosmomap.models  # noqa: F401  -- register FiLM3D for load
-
-    inputs = _first_batch(tiny_config, fit_stats)
-
-    path = tmp_path / "mp_model.keras"
+@pytest.mark.skipif(not tf.config.list_physical_devices("GPU"), reason="float16 3D convolutions need a GPU")
+def test_mixed_precision_save_reload(tiny_config, fit_all, tmp_path):
+    """A model saved under mixed_float16 reloads under float32 and runs its FiLM layers."""
+    inputs = _first_batch(tiny_config, fit_all)
     keras.mixed_precision.set_global_policy("mixed_float16")
     try:
-        build_model(tiny_config).save(path)
+        build_model(tiny_config).save(tmp_path / "m.keras")
     finally:
         keras.mixed_precision.set_global_policy("float32")
-
-    reloaded = keras.models.load_model(path)
-    out = reloaded(inputs, training=False)
-    p = tiny_config.data.patch_size
-    assert tuple(out.shape[1:]) == (p, p, p, tiny_config.out_channels)
+    out = keras.models.load_model(tmp_path / "m.keras")(inputs, training=False)
+    assert out.shape[-1] == tiny_config.out_channels

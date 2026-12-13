@@ -1,16 +1,10 @@
-"""CosmoMap: field-level deep learning for baryon prediction on CAMELS.
+"""CosmoMap: gas temperature and electron density from dark matter with a FiLM-conditioned 3D U-Net.
 
-A 3D FiLM-conditioned U-Net that maps dark-matter fields (density and velocity
-magnitude) to gas temperature and electron number density, conditioned on the
-six CAMELS cosmological and feedback parameters and the redshift, with optional
-per-voxel uncertainties and X-ray emissivity utilities.
-
-The results of the paper (Bhutani & Lieu) are produced by the scripts in
-``paper_experiments/``, which use the model components of this package; see the
-README and ``docs/METHOD.md``.
+The results of the paper (Bhutani & Lieu, arXiv:2611.31282) come from the scripts in
+``paper_experiments/``, which use this package's FiLM layer and residual blocks.
 """
 
 from cosmomap.config import Config
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 __all__ = ["Config", "__version__"]
