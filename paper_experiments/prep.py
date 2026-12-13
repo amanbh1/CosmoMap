@@ -1,6 +1,6 @@
 """Convert raw CAMELS grids to globally standardised log10 float16 arrays.
 
-Statistics (mean/std of log10 field) are computed once, from TRAINING simulations
+Statistics (mean/std of log10 field) are computed once, from training simulations
 at z=0 only, and frozen in PREP/stats.json. Every redshift is standardised with
 these same constants, so the redshift evolution of the amplitude is preserved in
 the standardised data. Run again whenever a new redshift has been downloaded.

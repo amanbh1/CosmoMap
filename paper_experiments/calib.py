@@ -1,4 +1,4 @@
-"""Fit a per-field scale c for the predicted sigma on the VALIDATION split so that
+"""Fit a per-field scale c for the predicted sigma on the validation split so that
 empirical coverage matches nominal (least squares over levels 0.1..0.99), then
 report test coverage before/after. Writes RUNS/<name>/calibration.json.
 

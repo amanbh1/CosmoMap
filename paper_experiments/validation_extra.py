@@ -15,7 +15,7 @@ from scipy.optimize import curve_fit
 from common import GBT, MAIN, NOFILM, RUNS, load_params, load_stats, prep_path, split, to_log_physical
 
 Z = 0.0
-MODELS = {"film": MAIN, "nofilm": NOFILM, "gbt": GBT}
+MODELS = {"cosmomap": MAIN, "nofilm": NOFILM, "gbt": GBT}
 STRUCT = np.ones((3, 3, 3), bool)
 HALF = 20          # profile cube half-size in voxels (3.9 Mpc/h)
 NR = 16            # radial bins out to HALF voxels

@@ -1,11 +1,9 @@
 """Shared settings for the paper experiments on CAMELS IllustrisTNG LH (128^3).
 
-Key design choices:
-* GLOBAL normalisation: log10 fields standardised with a single mean/std per
-  field computed on training simulations only. No per-patch target statistics
-  are used anywhere, so predictions are in absolute physical units.
-* One fixed simulation-level split (seeded): 800 train / 100 val / 100 test,
-  used for every model, baseline and metric.
+Each log10 field is standardised with one mean and standard deviation, computed from
+training simulations only (prep.py), so predictions are in absolute physical units.
+One fixed simulation-level split, 800 train / 100 validation / 100 test, is used for
+every model, baseline and metric.
 """
 
 from __future__ import annotations
@@ -72,7 +70,8 @@ def to_log_physical(x_std: np.ndarray, field: str, stats: dict) -> np.ndarray:
     return x_std * stats["std"][field] + stats["mean"][field]
 
 
-# ---- Which trained runs the paper uses (main model = plain-MSE loss after the ablation study) ----
+# The runs the paper uses. Run names follow the order in which the runs were made:
+# mse_* is CosmoMap (MSE loss) and film_* is CosmoMap-sigma (composite likelihood loss).
 MAIN = "mse_z0_s0"                                  # CosmoMap, z=0, seed 0 (figures)
 MAIN_SEEDS = ["mse_z0_s0", "mse_z0_s1", "mse_z0_s2"]
 MAIN_ALLZ = "mse_allz_s0"                           # multi-redshift CosmoMap

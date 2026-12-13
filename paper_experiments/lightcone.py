@@ -7,7 +7,7 @@ For each of N test simulations we build a 1 deg x 1 deg lightcone from z=0.05 to
   * each slab's emissivity is projected along the line of sight and sampled at transverse comoving
     positions chi * theta (bilinear, periodic), giving surface brightness
     S = (1+z)^-4 / (4 pi) * sum eps * dl_proper;
-  * ne is treated as comoving and converted to physical with (1+z)^3; only RELATIVE fluxes matter
+  * ne is treated as comoving and converted to physical with (1+z)^3; only relative fluxes matter
     because truth and prediction go through the identical pipeline;
   * the noise-free maps are convolved with a 30" FWHM Gaussian PSF, scaled to counts so the
     median truth map has a fixed signal-to-background, a uniform background is added and the

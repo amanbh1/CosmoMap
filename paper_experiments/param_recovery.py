@@ -1,12 +1,12 @@
 """Cosmological/astrophysical parameter recovery from summary statistics.
 
-A random forest is trained on 32 summary statistics of fields from the 100 VALIDATION boxes
-and tested on the 100 TEST boxes (z=0), so no U-Net training box is involved.
+A random forest is trained on 32 summary statistics of fields from the 100 validation boxes
+and tested on the 100 test boxes (z=0), so no U-Net training box is involved.
 Feature sources:
-  truth   - simulated T, ne (upper bound)
-  dm      - dark matter inputs only (what is available without a gas model)
-  nofilm  - unconditioned U-Net predictions (fair test: no parameter information injected)
-  film    - FiLM U-Net predictions (partly circular: the network is given the true parameters)
+  truth    - simulated T, ne (upper bound)
+  dm       - dark matter inputs only (what is available without a gas model)
+  nofilm   - unconditioned U-Net predictions (fair test: no parameter information injected)
+  cosmomap - CosmoMap predictions (partly circular: the network is given the true parameters)
 
     python param_recovery.py
 """
@@ -79,13 +79,13 @@ def main():
     def pred(run, folder, f, k):
         return np.asarray(np.load(RUNS / run / folder / f"mu_{f}_z{Z:.1f}.npy", mmap_mode="r")[k], np.float32)
 
-    feats = {s: {"val": [], "test": []} for s in ("truth", "dm", "nofilm", "film")}
+    feats = {s: {"val": [], "test": []} for s in ("truth", "dm", "nofilm", "cosmomap")}
     for part, folder in (("val", "pred_val"), ("test", "pred")):
         for k, sim in enumerate(sp[part]):
             lT, lne = truth("T", sim), truth("ne", sim)
             feats["truth"][part].append(gas_features(lT, lne, thr))
             feats["dm"][part].append(dm_features(truth("Mcdm", sim), truth("Vcdm", sim), thr))
-            for src, run in (("nofilm", NOFILM), ("film", MAIN)):
+            for src, run in (("nofilm", NOFILM), ("cosmomap", MAIN)):
                 feats[src][part].append(gas_features(pred(run, folder, "T", k), pred(run, folder, "ne", k), thr))
         print("features", part, flush=True)
 

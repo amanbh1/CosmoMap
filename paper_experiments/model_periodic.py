@@ -8,8 +8,9 @@ Used by ``predict.py --periodic`` (the "full box" rows of the inference-scheme t
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
-sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the cosmomap package, if not installed
 
 import tensorflow as tf  # noqa: E402
 from tensorflow import keras  # noqa: E402

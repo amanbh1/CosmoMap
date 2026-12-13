@@ -6,7 +6,8 @@ B1 "binned":  per-redshift conditional mean of log10 target given log10 rho_DM
               possible one-to-one mapping from local DM density.
 B2 "gbt":     gradient-boosted trees on local multi-scale features:
               log rho_DM smoothed at sigma = 0,1,2,4,8 voxels, log|v| at 0,2,
-              the six CAMELS parameters and z. Trained on ~2.5M voxels.
+              the six CAMELS parameters and z. Trained on --nvox voxels from each of
+              --nsim training simulations (800 x 3000 = 2.4M for the main table).
 
     python baselines.py
 """

@@ -16,34 +16,31 @@ import matplotlib.ticker  # noqa: E402,F401
 import numpy as np  # noqa: E402
 from scipy.special import erfinv  # noqa: E402
 
-from common import BINNED, GBT, HETERO, MAIN, MAIN_ALLZ, NOFILM, RUNS, load_params, load_stats, prep_path, split, to_log_physical  # noqa: E402
+from common import BINNED, GBT, HETERO, MAIN, MAIN_ALLZ, NOFILM, RUNS, load_stats, prep_path, split, to_log_physical  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
 PREVIEW = Path(__file__).resolve().parent / "fig_preview"
 PREVIEW.mkdir(exist_ok=True)
-_orig_savefig = matplotlib.figure.Figure.savefig
 
 
-def _savefig(self, path, *a, **kw):
-    _orig_savefig(self, path, *a, **kw)
-    if str(path).endswith(".pdf"):
-        _orig_savefig(self, PREVIEW / (Path(path).stem + ".png"), dpi=110)
+def save(fig, name):
+    """Write a figure to figures/, with a PNG preview of each PDF in fig_preview/."""
+    fig.savefig(OUT / name)
+    if name.endswith(".pdf"):
+        fig.savefig(PREVIEW / (Path(name).stem + ".png"), dpi=110)
 
-
-matplotlib.figure.Figure.savefig = _savefig
-
-# Categorical order fixed per model (validated palette; legends always shown).
+# One colour, marker and line style per model, in every figure.
 MODELS = {
-    "film": dict(label="CosmoMap", color="#2a78d6", marker="o", ls="-"),
+    "cosmomap": dict(label="CosmoMap", color="#2a78d6", marker="o", ls="-"),
     "gbt": dict(label="Gradient-boosted trees", color="#eb6834", marker="s", ls="--"),
     "nofilm": dict(label="U-Net, no conditioning", color="#1baf7a", marker="^", ls="-."),
     "binned": dict(label=r"Binned $\rho_{\rm DM}$ lookup", color="#eda100", marker="D", ls=":"),
 }
-RUN = {"film": MAIN, "gbt": GBT, "nofilm": NOFILM, "binned": BINNED}
+RUN = {"cosmomap": MAIN, "gbt": GBT, "nofilm": NOFILM, "binned": BINNED}
 FIELD_LABEL = {"T": r"$\log_{10} T$", "ne": r"$\log_{10} n_{\rm e}$", "eps": r"$\log_{10} \epsilon_X$"}
 REG = ["deep_voids", "voids", "sheets", "filaments", "outskirts", "cores"]
-REG_LABEL = ["Deep voids\n<P10", "Voids\nP10–30", "Sheets\nP30–50", "Filaments\nP50–80", "Outskirts\nP80–95", "Halo cores\n>P95"]
+REG_LABEL = ["Deep voids\n<P10", "Voids\nP10-30", "Sheets\nP30-50", "Filaments\nP50-80", "Outskirts\nP80-95", "Halo cores\n>P95"]
 
 plt.rcParams.update({
     "font.size": 9, "axes.titlesize": 9, "axes.labelsize": 9, "legend.fontsize": 8,
@@ -67,7 +64,7 @@ def have(*runs):
 def fig_slices(z=0.0, sim_rank=0.5):
     stats = load_stats()
     test = split()["test"]
-    m = metrics(RUN["film"])
+    m = metrics(RUN["cosmomap"])
     recs = [r for r in m["records"] if r["z"] == z]
     order = np.argsort([r["T"]["r2"] for r in recs])
     k = int(order[int(sim_rank * (len(order) - 1))])  # median-performing test box
@@ -78,7 +75,7 @@ def fig_slices(z=0.0, sim_rank=0.5):
         return np.asarray(a, np.float32)[sl].mean(0)
 
     t = {f: slab(to_log_physical(np.asarray(np.load(prep_path(f, z), mmap_mode="r")[sim], np.float32), f, stats)) for f in ("T", "ne")}
-    p = {f: slab(np.load(RUNS / RUN["film"] / "pred" / f"mu_{f}_z{z:.1f}.npy", mmap_mode="r")[k]) for f in ("T", "ne")}
+    p = {f: slab(np.load(RUNS / RUN["cosmomap"] / "pred" / f"mu_{f}_z{z:.1f}.npy", mmap_mode="r")[k]) for f in ("T", "ne")}
     g = {f: slab(np.load(RUNS / RUN["gbt"] / "pred" / f"mu_{f}_z{z:.1f}.npy", mmap_mode="r")[k]) for f in ("T", "ne")}
     for d in (t, p, g):
         d["eps"] = 2 * d["ne"] + 0.5 * d["T"]
@@ -117,7 +114,7 @@ def fig_slices(z=0.0, sim_rank=0.5):
                 cb = fig.colorbar(im, ax=ax, shrink=0.8)
                 if j == 5:
                     cb.set_label("dex")
-    fig.savefig(OUT / "slices_z0.png")
+    save(fig, "slices_z0.png")
     plt.close(fig)
     print("slices: sim", sim, "T r2", recs[k]["T"]["r2"])
 
@@ -131,7 +128,7 @@ def fig_hist2d(z=0.0, nsims=20):
         tr = np.load(prep_path(f, z), mmap_mode="r")
         t = np.concatenate([to_log_physical(np.asarray(tr[s], np.float32), f, stats)[::2, ::2, ::2].ravel() for s in test[:nsims]])
         lo, hi = np.percentile(t, [0.05, 99.95])
-        for j, mk in enumerate(["film", "gbt"]):
+        for j, mk in enumerate(["cosmomap", "gbt"]):
             pr = np.load(RUNS / RUN[mk] / "pred" / f"mu_{f}_z{z:.1f}.npy", mmap_mode="r")
             p = np.concatenate([np.asarray(pr[k], np.float32)[::2, ::2, ::2].ravel() for k in range(nsims)])
             ax = axes[i, j]
@@ -144,7 +141,7 @@ def fig_hist2d(z=0.0, nsims=20):
             ax.set_title(f"{MODELS[mk]['label']}: {FIELD_LABEL[f]}")
             ax.set_xlabel("Truth"); ax.set_ylabel("Prediction")
         fig.colorbar(h[3], ax=axes[i, :], shrink=0.85, label="Voxels")
-    fig.savefig(OUT / "hist2d_z0.png")
+    save(fig, "hist2d_z0.png")
     plt.close(fig)
 
 
@@ -152,7 +149,7 @@ def fig_hist2d(z=0.0, nsims=20):
 def fig_regimes():
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), constrained_layout=True, sharey=True)
     x = np.arange(len(REG))
-    keys = [k for k in ["film", "nofilm", "gbt"] if have(RUN[k])]
+    keys = [k for k in ["cosmomap", "nofilm", "gbt"] if have(RUN[k])]
     w = 0.8 / len(keys)
     for ax, f in zip(axes, ["T", "ne"]):
         for i, mk in enumerate(keys):
@@ -167,7 +164,7 @@ def fig_regimes():
         ax.set_ylim(0, 1.0)
     axes[0].set_ylabel("$R^2$")
     axes[0].legend(loc="upper left", frameon=False, ncol=3)
-    fig.savefig(OUT / "regimes_z0.pdf")
+    save(fig, "regimes_z0.pdf")
     plt.close(fig)
 
 
@@ -193,7 +190,7 @@ def fig_pk():
     axes[0, 0].set_ylabel(r"Cross-correlation $r(k)$")
     axes[1, 0].set_ylabel(r"Transfer $\sqrt{P_{\rm pred}/P_{\rm true}}$")
     axes[0, 0].legend(frameon=False, loc="lower left")
-    fig.savefig(OUT / "power_z0.pdf")
+    save(fig, "power_z0.pdf")
     plt.close(fig)
 
 
@@ -223,13 +220,13 @@ def fig_calibration(z=0.0, nsims=100, run=None, cal=None):
     ax.plot([0, 1], [0, 1], color="#8a8a85", lw=0.8)
     ax.set_xlabel("Nominal interval"); ax.set_ylabel("Empirical coverage")
     ax.legend(frameon=False, loc="lower right")
-    fig.savefig(OUT / "calibration_z0.pdf")
+    save(fig, "calibration_z0.pdf")
     plt.close(fig)
 
 
 # ------------------------------------------------------------------ parameter dependence
 def fig_params(run=None):
-    run = run or RUN["film"]
+    run = run or RUN["cosmomap"]
     m = metrics(run)
     recs = [r for r in m["records"] if r["z"] == 0.0]
     P = np.array([r["params"] for r in recs])
@@ -240,7 +237,7 @@ def fig_params(run=None):
         y = np.array([r[f]["rmse"] for r in recs])
         for j in range(6):
             ax = axes[i, j]
-            ax.scatter(P[:, j], y, s=9, color=MODELS["film"]["color"], edgecolor="white", linewidth=0.4)
+            ax.scatter(P[:, j], y, s=9, color=MODELS["cosmomap"]["color"], edgecolor="white", linewidth=0.4)
             rho = np.corrcoef(np.log(P[:, j]) if logx[j] else P[:, j], y)[0, 1]
             ax.text(0.05, 0.92, f"r = {rho:+.2f}", transform=ax.transAxes, fontsize=7.5, va="top")
             if logx[j]:
@@ -251,13 +248,13 @@ def fig_params(run=None):
             if i == 1:
                 ax.set_xlabel(names[j])
         axes[i, 0].set_ylabel(f"RMSE {FIELD_LABEL[f]} [dex]")
-    fig.savefig(OUT / "params_z0.pdf")
+    save(fig, "params_z0.pdf")
     plt.close(fig)
 
 
 # ------------------------------------------------------------------ redshift
 def fig_redshift():
-    runs = {"film": MAIN_ALLZ, "gbt": "gbt_allz", "binned": "binned_allz"}
+    runs = {"cosmomap": MAIN_ALLZ, "gbt": "gbt_allz", "binned": "binned_allz"}
     if not have(*runs.values()):
         print("redshift: missing runs"); return
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.0), constrained_layout=True)
@@ -271,7 +268,7 @@ def fig_redshift():
         ax.set_xlabel("Redshift $z$"); ax.set_ylabel(f"RMSE {FIELD_LABEL[f]} [dex]")
         ax.set_ylim(bottom=0)
     axes[0].legend(frameon=False)
-    fig.savefig(OUT / "redshift.pdf")
+    save(fig, "redshift.pdf")
     plt.close(fig)
 
 
@@ -279,7 +276,7 @@ def fig_redshift():
 def fig_luminosity():
     fig, ax = plt.subplots(figsize=(4.2, 3.2), constrained_layout=True)
     bins = np.linspace(-2, 1, 41)
-    for mk in ["film", "gbt", "nofilm"]:
+    for mk in ["cosmomap", "gbt", "nofilm"]:
         m = metrics(RUN[mk])
         if m is None:
             continue
@@ -292,7 +289,7 @@ def fig_luminosity():
     ax.set_ylabel("Test boxes")
     ax.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=7)  # above the axes, clear of the bars
-    fig.savefig(OUT / "luminosity_z0.pdf")
+    save(fig, "luminosity_z0.pdf")
     plt.close(fig)
 
 
@@ -300,7 +297,7 @@ def fig_luminosity():
 def fig_training():
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.8), constrained_layout=True)
     stats = load_stats()
-    for mk in ["film", "nofilm"]:
+    for mk in ["cosmomap", "nofilm"]:
         p = RUNS / RUN[mk] / "history.json"
         if not p.exists():
             continue
@@ -314,7 +311,7 @@ def fig_training():
     axes[0].set_xlabel("Epoch"); axes[0].set_ylabel("Loss")
     axes[1].set_xlabel("Epoch"); axes[1].set_ylabel("Validation RMSE [dex]")
     axes[0].legend(frameon=False, fontsize=7); axes[1].legend(frameon=False, fontsize=7)
-    fig.savefig(OUT / "training.pdf")
+    save(fig, "training.pdf")
     plt.close(fig)
 
 

@@ -1,15 +1,22 @@
 """Inference-scheme comparison at z=0 (first seed): window size, core and margin of the tiling, and the
 full-box periodic pass. Prints test R2 and the median log ratio of predicted to true box luminosity.
 
-The first run of each model is its standard prediction (64^3 windows, core 32, margin 16: predict.py defaults).
-The others are made from the same weights with, for example,
+The first row of each model is its standard prediction (predict.py defaults: 64^3 windows, core 32,
+margin 16). The other rows are predictions from the same weights, made with
 
-    python predict.py --name mse_z0_s0 --mc 0 --core 32 --margin 32 --as-run test_c32m32_mse_z0_s0
-    python predict.py --name mse_z0_s0 --mc 0 --core 64 --margin 32 --as-run test_margin32
     python predict.py --name mse_z0_s0 --mc 0 --core 16 --margin 24 --as-run test_c16m24
-    python predict.py --name mse_z0_s0 --mc 0 --periodic            --as-run test_periodic
+    python predict.py --name mse_z0_s0 --mc 0 --core 64 --margin 32 --as-run test_margin32
+    python predict.py --name mse_z0_s0 --mc 0 --periodic --as-run test_periodic
+    python predict.py --name nofilm_mse_z0_s0 --mc 0 --periodic --as-run test_periodic_nofilm
+    for run in mse_z0_s0 nofilm_mse_z0_s0 film_z0_s0 small_mse_z0_s0 bn_mse_z0_s0; do
+        python predict.py --name $run --mc 0 --core 32 --margin 32 --as-run test_c32m32_$run
+    done
+    for run in film_z0_s0 small_mse_z0_s0 bn_mse_z0_s0; do
+        python predict.py --name $run --mc 0 --core 64 --margin 32 --as-run test_c64m32_$run
+        python predict.py --name $run --mc 0 --periodic --as-run test_periodic_$run
+    done
 
-followed by ``python metrics.py <run>``.
+and then ``python metrics.py <run>`` for each new run.
 """
 import json
 

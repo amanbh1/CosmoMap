@@ -43,7 +43,7 @@ def seedstats(runs):
     return {k: [float(np.mean([r[k] for r in rows])), float(np.std([r[k] for r in rows], ddof=1))] for k in rows[0]}
 
 
-out["film_seeds"] = seedstats(SEEDS)          # main model (MSE loss)
+out["cosmomap_seeds"] = seedstats(SEEDS)          # main model (MSE loss)
 out["hetero_seeds"] = seedstats(HETERO_SEEDS)  # likelihood-loss variant
 
 # calibration
@@ -76,7 +76,7 @@ for k, sim in enumerate(test):
 out["luminosity_hetero_seed0"] = {k: {"median": float(np.median(v)), "sd": float(np.std(v))} for k, v in rr.items()}
 
 (RUNS / "paper_numbers.json").write_text(json.dumps(out, indent=1))
-fs = out["film_seeds"]
+fs = out["cosmomap_seeds"]
 print("SEEDS mean+-sd:", {k: f"{v[0]:.3f}+-{v[1]:.3f}" for k, v in fs.items() if not any(x in k for x in ["voids", "sheets", "filaments", "outskirts"])})
 print("cores/voids:", {k: round(v[0], 3) for k, v in fs.items() if any(x in k for x in ["deep_voids_", "cores_"])})
 print("lum (hetero):", out["luminosity_hetero_seed0"])

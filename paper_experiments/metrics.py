@@ -2,7 +2,7 @@
 
 All metrics are in absolute log10 physical units (dex) unless stated.
 
-    python metrics.py film_s0 nofilm_s0 binned gbt
+    python metrics.py mse_z0_s0 nofilm_mse_z0_s0 binned_full gbt_full2k
 Writes RUNS/<name>/metrics.json (per-sim records + summary).
 """
 

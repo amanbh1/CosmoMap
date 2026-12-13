@@ -175,11 +175,11 @@ def structures():
         print(f"  structures {m:7s} n_true {sum(d['n_true'])} n_pred {sum(d['n_pred'])}  median log L ratio of recovered "
               f"{np.median(d['Lratio_matched']):+.2f}")
     t = np.array(v["profiles"]["truth"]); r = np.array(v["r_mid"])
-    bt, bp = np.array(v["beta_fits"]["truth"]), np.array(v["beta_fits"]["film"])
+    bt, bp = np.array(v["beta_fits"]["truth"]), np.array(v["beta_fits"]["cosmomap"])
     ok = np.isfinite(bt).all(1) & np.isfinite(bp).all(1)
     print(f"  profiles {len(t)}  fits ok {int(ok.sum())}  beta median truth {np.median(bt[ok, 2]):.3f} CosmoMap {np.median(bp[ok, 2]):.3f} "
           f"corr {np.corrcoef(bt[ok, 2], bp[ok, 2])[0, 1]:.2f}  fraction of true fits with r_c below one voxel {np.mean(bt[:, 1] < 25 / 128):.2f}")
-    q = np.log10(np.array(v["profiles"]["film"]) / t)
+    q = np.log10(np.array(v["profiles"]["cosmomap"]) / t)
     print("  radius [Mpc/h]            ", np.round(r, 2).tolist())
     print("  median log(pred/true)     ", np.round(np.median(q, 0), 2).tolist())
     print("  fraction of profiles below", np.round((q < 0).mean(0), 2).tolist())

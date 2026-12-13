@@ -41,7 +41,7 @@ minutes, and `metrics.py` one to two minutes per run.
 | Field, regime, scale and luminosity metrics | `metrics.py` |
 | Binned-lookup and gradient-boosted-tree baselines | `baselines.py` |
 | Scaling relations, bright structures, profiles, parameter-space robustness | `validation_extra.py`, `structure_purity.py`, `outskirts.py` |
-| Uncertainty calibration (global, paired, per environment) and luminosity debiasing | `calib.py`, `pair_calib.py`, `regime_calib.py`, `env_recalib.py`, `lum_debias.py` |
+| Uncertainty calibration (global, paired, per environment) | `calib.py`, `pair_calib.py`, `regime_calib.py`, `env_recalib.py` |
 | Parameter recovery from summary statistics | `param_recovery.py`, `citable_params.py` |
 | Mock X-ray lightcones; completeness and purity against flux; FITS products | `lightcone.py`, `lc_completeness.py`, `lightcone_products.py` |
 | Gravity-only velocity grids (PCS deposit) and their validation | `grid_velocity.py`, `kernels.py`, `validate_kernels.py` |
@@ -51,7 +51,8 @@ minutes, and `metrics.py` one to two minutes per run.
 
 ## Models
 
-All networks are trained at z = 0 unless stated; `<s>` is the seed (0, 1, 2).
+All networks are trained at z = 0 unless stated; `<s>` is the seed (0, 1, 2). The run names
+follow the order in which the runs were made: `mse_*` is CosmoMap and `film_*` is CosmoMap-σ.
 
 | Model in the paper | Run name | Training command |
 |---|---|---|
@@ -103,7 +104,7 @@ Other inputs and inference schemes are written as separate runs with `--as-run`:
 python predict.py --name mse_z0_s0 --mc 0 --nbody ~/camels/Grids_Mtot_Nbody_IllustrisTNG_LH_128_z=0.0.npy --as-run test_nbody
 python predict.py --name mse_z0_s0 --mc 0 --nbody ~/camels/Grids_Mtot_Nbody_IllustrisTNG_LH_128_z=0.0.npy \
                   --nbody-vel ~/camels/Grids_Vcdm_Nbody_test_pcs_z=0.0.npy --as-run test_nbody_full
-# inference schemes: see the header of compare_inference.py
+# inference schemes: the full list of runs is in the header of compare_inference.py
 python predict.py --name mse_z0_s0 --mc 0 --periodic --as-run test_periodic
 ```
 
@@ -116,7 +117,6 @@ python calib.py film_z0_s0 0.0          # likewise for the other likelihood-trai
 python validation_extra.py && python structure_purity.py
 python param_recovery.py && python citable_params.py
 python pair_calib.py && python regime_calib.py && python env_recalib.py   # env_recalib.py takes about half an hour
-python lum_debias.py film_z0_s0 0.0
 python lightcone.py 10 && python lc_completeness.py && python lightcone_products.py
 python paper_numbers.py && python quoted_numbers.py && python compare_inference.py
 python make_figures.py && python figs_extra.py
@@ -124,8 +124,10 @@ python make_figures.py && python figs_extra.py
 
 ## Reproducibility
 
-The split, the samplers and the analyses are seeded. Training and inference on a GPU are
-not bit-reproducible: re-predicting from the same weights changes a per cent or two of the
-voxels by one or two float16 steps (below 0.01 dex) and leaves the quoted metrics unchanged at the
-precision given in the paper, and a retrained model differs by about the seed-to-seed
-scatter quoted there.
+The split and the analyses are seeded, and so is each training run's sampler, but six
+threads draw from that sampler, so the order of the training patches is not exactly
+reproducible. Gradient clipping is Keras's `clipnorm`, which clips each gradient tensor to
+norm 1. Training and inference on a GPU are not bit-reproducible either: re-predicting
+from the same weights changes a per cent or two of the voxels by one or two float16 steps
+(below 0.01 dex) and leaves the quoted metrics unchanged at the precision given in the
+paper, and a retrained model differs by about the seed-to-seed scatter quoted there.

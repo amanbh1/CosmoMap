@@ -1,4 +1,4 @@
-"""Seed means for the unconditioned network of every quantity the paper quotes from its first seed."""
+"""Three-seed means of the quantities the paper quotes from the first seed (CosmoMap, unconditioned and small networks)."""
 import json
 import numpy as np
 from common import RUNS

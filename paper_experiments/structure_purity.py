@@ -1,6 +1,6 @@
-"""Bright-structure detection in 3D (z=0 test set): completeness AND purity, with the lenient any-overlap
+"""Bright-structure detection in 3D (z=0 test set): completeness and purity, with the lenient any-overlap
 criterion of validation_extra.py and a strict one (the matching structure must cover at least half of the
-other's voxels). Same absolute threshold as validation_extra.json.   Writes RUNS/structure_purity.json
+other's voxels). Same absolute threshold as validation_extra.json. Writes RUNS/structure_purity.json
 
     python structure_purity.py
 """
@@ -12,7 +12,7 @@ from scipy import ndimage
 from common import GBT, MAIN, NOFILM, RUNS, load_stats, prep_path, split, to_log_physical
 
 Z = 0.0
-MODELS = {"film": MAIN, "nofilm": NOFILM, "gbt": GBT}
+MODELS = {"cosmomap": MAIN, "nofilm": NOFILM, "gbt": GBT}
 STRUCT = np.ones((3, 3, 3), bool)
 
 

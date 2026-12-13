@@ -31,7 +31,7 @@ M, C = 16, 32  # margin, core (paper default: 64^3 windows)
 
 
 def windows(box):
-    """box: (128,128,128,C) -> (8, C+2M, C+2M, C+2M, C) periodic windows and their core starts."""
+    """box (128, 128, 128, channels) -> ((128/C)^3, C+2M, C+2M, C+2M, channels) periodic windows and their core origins."""
     ws, starts = [], []
     for sx in range(0, 128, C):
         for sy in range(0, 128, C):
@@ -62,6 +62,8 @@ def main():
     ap.add_argument("--nbody-vel", default="", help="N-body velocity-modulus grid (rows in test-split order, from grid_velocity.py) to use as the velocity input")
     ap.add_argument("--periodic", action="store_true", help="exact full-box inference with periodic padding (no tiling)")
     args = ap.parse_args()
+    if args.nbody_vel and args.split != "test":
+        ap.error("--nbody-vel grids are in test-split order; use --split test")
     global M, C
     C = args.core
     M = args.margin

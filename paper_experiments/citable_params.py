@@ -8,7 +8,7 @@ from common import RUNS
 
 r = json.load(open(RUNS / "param_recovery.json"))
 yt = np.array(r["true_test_params"])
-for src in ("truth", "dm", "nofilm", "film"):
+for src in ("truth", "dm", "nofilm", "cosmomap"):
     yp = np.array(r["pred_seed0"][src])
     for j, n in enumerate(r["param_names"][:3]):
         q = yp[:, j] / yt[:, j]

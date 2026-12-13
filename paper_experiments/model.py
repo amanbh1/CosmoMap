@@ -7,8 +7,9 @@ residual FiLM blocks with GroupNorm(8), spatial dropout, heteroscedastic head.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
-sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the cosmomap package, if not installed
 
 from tensorflow import keras  # noqa: E402
 from tensorflow.keras import layers  # noqa: E402

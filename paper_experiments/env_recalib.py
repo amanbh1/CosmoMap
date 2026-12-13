@@ -1,6 +1,6 @@
 """Environment-dependent recalibration of CosmoMap-sigma uncertainties (first seed, z=0).
 
-Voxels are binned by the PREDICTED emissivity percentile within each box (no truth needed at test time):
+Voxels are binned by the predicted emissivity percentile within each box (no truth needed at test time):
 [0,50), [50,80), [80,95), [95,99), [99,100]. One scale factor per field and bin is fitted on the 100 validation
 boxes (least squares over nominal levels, as in calib.py) and applied to the test boxes. Coverage is reported
 for all voxels and the truth-defined regimes of regime_calib.py, for the global and per-bin rescaling, with

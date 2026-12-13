@@ -1,16 +1,32 @@
-"""Summarise the BatchNorm retrain against GroupNorm CosmoMap across inference schemes (Table B1 style)."""
+"""Batch-normalisation CosmoMap against group normalisation, across inference schemes (Table B1).
+
+    python summ_bn.py
+"""
 import json
+
+import numpy as np
+
 from common import RUNS
-def g(d, *ks):
-    for k in ks:
-        if not isinstance(d, dict) or k not in d: return None
-        d = d[k]
-    return d
-runs = ["mse_z0_s0", "mse_z0_s1", "mse_z0_s2", "nofilm_mse_z0_s0", "nofilm_mse_z0_s1", "nofilm_mse_z0_s2", "small_mse_z0_s0", "small_mse_z0_s1", "small_mse_z0_s2"]
-for r in runs:
-    p = RUNS / r / "metrics.json"
-    if not p.exists(): print(r, "missing"); continue
-    m = json.load(open(p)); S = m["summary"]["0.0"]
-    import numpy as np
-    L = np.array([rec["eps"]["L_ratio"] for rec in m["records"] if rec.get("z", 0.0) in (0.0, "0.0")])
-    print(f"{r:30s} n={len(L)} medlogL={np.median(np.log10(L)):+.3f} sd={np.std(np.log10(L)):.3f}", [round(S[k][0],4) for k in ("T.r2","ne.r2","eps.L_ratio","T.cores_r2","eps.top1_T_r2")])
+
+RUNS_BY_SCHEME = [
+    ("group norm, 64^3 windows", "mse_z0_s0"),
+    ("group norm, 96^3 windows", "test_c32m32_mse_z0_s0"),
+    ("group norm, 128^3 windows", "test_margin32"),
+    ("group norm, full box", "test_periodic"),
+    ("batch norm, 64^3 windows", "bn_mse_z0_s0"),
+    ("batch norm, 96^3 windows", "test_c32m32_bn_mse_z0_s0"),
+    ("batch norm, 128^3 windows", "test_c64m32_bn_mse_z0_s0"),
+    ("batch norm, full box", "test_periodic_bn_mse_z0_s0"),
+]
+KEYS = ("T.r2", "ne.r2", "T.cores_r2", "eps.top1_T_r2")
+
+for label, run in RUNS_BY_SCHEME:
+    path = RUNS / run / "metrics.json"
+    if not path.exists():
+        print(f"{label:28s} (missing {run})")
+        continue
+    m = json.loads(path.read_text())
+    s = m["summary"]["0.0"]
+    log_l = np.log10([r["eps"]["L_ratio"] for r in m["records"] if r["z"] == 0.0])
+    print(f"{label:28s} log L median {np.median(log_l):+.3f} sd {np.std(log_l):.3f}",
+          {k: round(s[k][0], 4) for k in KEYS})
