@@ -2,8 +2,9 @@
 
 **Predicting hot gas temperature and density from dark matter with a conditioned 3D U-Net.**
 
-Code for the paper *CosmoMap: Predicting Hot Gas Temperature and Density from Dark Matter
-with a Conditioned 3D U-Net* (Aman Bhutani and Maggie Lieu).
+Code for the paper [*CosmoMap: Predicting Hot Gas Temperature and Density from Dark Matter
+with a Conditioned 3D U-Net*](https://arxiv.org/abs/2611.31282) (Aman Bhutani and Maggie
+Lieu, [arXiv:2611.31282](https://arxiv.org/abs/2611.31282)).
 
 CosmoMap is a 3D U-Net that maps the dark matter density and velocity magnitude of a
 cosmological simulation to its gas temperature and electron number density. It is trained
@@ -131,8 +132,21 @@ for the full set use the memory-mapped scripts in `paper_experiments/`.
 
 If you use this code, please cite the paper:
 
-> A. Bhutani and M. Lieu, *CosmoMap: Predicting Hot Gas Temperature and Density from Dark
-> Matter with a Conditioned 3D U-Net*.
+> A. Bhutani and M. Lieu, 2026, *CosmoMap: Predicting Hot Gas Temperature and Density from
+> Dark Matter with a Conditioned 3D U-Net*, [arXiv:2611.31282](https://arxiv.org/abs/2611.31282)
+
+```bibtex
+@article{Bhutani2026CosmoMap,
+  author        = {Bhutani, Aman and Lieu, Maggie},
+  title         = {{CosmoMap}: Predicting Hot Gas Temperature and Density from Dark Matter
+                   with a Conditioned 3D {U-Net}},
+  journal       = {arXiv e-prints},
+  year          = {2026},
+  eprint        = {2611.31282},
+  archivePrefix = {arXiv},
+  primaryClass  = {astro-ph.CO}
+}
+```
 
 and the CAMELS project and Multifield Dataset, whose simulations it is trained on
 (Villaescusa-Navarro et al. 2021, 2022).
